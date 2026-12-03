@@ -1,34 +1,26 @@
-package org.firstinspires.ftc.teamcode.team8194.tests;
+package org.firstinspires.ftc.teamcode.team5709.tests;
 
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
-/**
- * Runs all motors forwards/backwards based on the Y position of Gamepad1's left joystick.
- * This OpMode can be used to determine which direction to set drivetrain motors in
- * so that they rotate as expected.
- */
-@TeleOp(name = "Drivetrain Motor Direction", group = "8194/Tests")
+/** Spins all four wheels with the left stick to check motor directions. */
+@TeleOp(name = "Drivetrain Motor Direction", group = "5709/Tests")
 public class DrivetrainDirectionTest extends LinearOpMode {
-
     private static final double MAX_DRIVE_SPEED = 0.7;
 
-    // Drivetrain Motors
     private DcMotorEx leftBack      = null;
     private DcMotorEx rightBack     = null;
     private DcMotorEx leftFront     = null;
     private DcMotorEx rightFront    = null;
 
     private void loadHardwareMap() {
-        // Initialize motors
         leftBack    = hardwareMap.get(DcMotorEx.class, "leftBackWheel");
         rightBack   = hardwareMap.get(DcMotorEx.class, "rightBackWheel");
         leftFront   = hardwareMap.get(DcMotorEx.class, "leftFrontWheel");
         rightFront  = hardwareMap.get(DcMotorEx.class, "rightFrontWheel");
 
-        // Set all motors to run forwards
         leftBack    .setDirection(DcMotor.Direction.FORWARD);
         rightBack   .setDirection(DcMotor.Direction.FORWARD);
         leftFront   .setDirection(DcMotor.Direction.FORWARD);
@@ -45,7 +37,7 @@ public class DrivetrainDirectionTest extends LinearOpMode {
 
     @Override
     public void runOpMode() throws InterruptedException {
-        init();
+        waitForStart();
         loadHardwareMap();
         while (opModeIsActive()) {
             driveMotors();

@@ -1,18 +1,20 @@
 package org.firstinspires.ftc.teamcode;
 
+import androidx.core.math.MathUtils;
+
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 @Autonomous(name = "5709Auto", group = "Blue")
 public class teamAuto extends LinearOpMode {
-eRGHAETG
     private ElapsedTime runtime = new ElapsedTime();
 
     //Motor Declarations
@@ -22,7 +24,6 @@ eRGHAETG
     private DcMotorEx leftFront = null;
     private DcMotorEx rightFront = null;
     private CRServo clawLeft = null;
-
 
     public void turn(double pow, int time){
         runtime.reset();
@@ -35,6 +36,7 @@ eRGHAETG
         //neg = left, pos = right
     }
 
+    // Drive all wheels at the same power for the given number of seconds
     public void moveStraight(double pow, int time){
         runtime.reset();
         while (runtime.seconds() < time) {
@@ -93,7 +95,9 @@ eRGHAETG
         waitForStart();
         runtime.reset();
 
-        moveStraight(0.5, 1);
+        while (opModeIsActive()) { //TEST, REMOVE THIS FULL METHOD except for moveStraight, move it outside
+            moveStraight(0.5, 1);
+        }
         
     }
 }

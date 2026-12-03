@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
+import androidx.core.math.MathUtils;
+
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -35,8 +37,32 @@ public class Teleop8194 extends LinearOpMode {
     private static final int LINEAR_EXTENDER_MAX = 40000;
     private static final int LINEAR_EXTENDER_CHANGE_RATE = 30;
 
-    private int bucketExtenderPosition = 0;
+    private int bucketExtenderPosition = 0; //NOT HERE
     private int bucketExtenderOriginalPosition = 0;
+
+
+    private static final double MAX_SERVO_MOVE_SPEED = 0.075; //TEST
+    private static final double SERVO_SPEED_PER_SEC = 0.5; //TEST, MUST REMOVE
+
+    private double servoPosition = 0; //TEST
+
+    // Servos
+    private Servo testServo = null; //TEST
+    private final ElapsedTime loopTimer = new ElapsedTime(); //TEST
+
+    private void initialize() {
+        // Initialize servos
+        testServo = hardwareMap.get(Servo.class, "testServo");
+        // Set servos to run forwards
+        testServo.setDirection(Servo.Direction.FORWARD);
+    }
+
+    private void moveServo() {
+        double speedMod = gamepad1.left_stick_y * SERVO_SPEED_PER_SEC * loopTimer.seconds();
+        loopTimer.reset();
+        servoPosition = MathUtils.clamp(servoPosition + speedMod, 0, 1);
+        testServo.setPosition(servoPosition);
+    }
 
     public void runOpMode() throws InterruptedException {
 //        try {
@@ -122,7 +148,7 @@ public class Teleop8194 extends LinearOpMode {
                 rightBack.setPower(backRightPower);
                 leftFront.setPower(frontLeftPower);
                 rightFront.setPower(frontRightPower);
-
+                // CODE BEYOND THIS IS OUTDATED
                 if(gamepad1.x){
                     bucketServo.setPosition(0);
                 }
@@ -160,6 +186,7 @@ public class Teleop8194 extends LinearOpMode {
                 BucketEncoderText.setValue(bucketExtender.getCurrentPosition());
                 telemetry.update();
 
+                moveServo();
             }
 //        } catch (Exception ignored) {
 

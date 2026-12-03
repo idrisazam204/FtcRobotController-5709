@@ -1,3 +1,16 @@
+## Team 5709 Robot Code
+
+Our code is in `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/team5709/`.
+
+- **5709 Robot TeleOp** (`RobotTeleop5709.java`) - main TeleOp: wheels, motor, servo and webcam.
+- **5709 Auto** (`Auto5709.java`) - drives forward a short distance.
+- `tests/` - single-part tests (motor, servo, webcam, drivetrain).
+
+Required configuration names: `leftFrontWheel`, `rightFrontWheel`, `leftBackWheel`, `rightBackWheel`.
+Optional: `testMotor`, `testServo` (Continuous Rotation Servo), `Webcam 1`.
+
+Built on FTC SDK 10.1 - the Driver Station app must also be version 10.1.
+
 ## NOTICE
 
 This repository contains the public FTC SDK for the INTO THE DEEP (2024-2025) competition season.

@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.team8194;
+package org.firstinspires.ftc.teamcode.team5709;
 
 import androidx.core.math.MathUtils;
 
@@ -9,7 +9,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@TeleOp(name = "2 Driver Control", group = "8194/Teleop")
+@TeleOp(name = "2 Driver Control", group = "5709/Teleop")
 public abstract class Teleop2Controllers extends LinearOpMode {
     /** The maximum speed the drivetrain motors can be driven at. */
     private static final double MAX_DRIVE_SPEED = 0.7;
