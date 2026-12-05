@@ -30,6 +30,21 @@ public class Teleop5709 extends LinearOpMode {
 
     private CRServo clawServo = null;
 
+    private DcMotorEx flywheel = null;
+    private boolean flywheelOn = false;
+    private boolean flywheelButtonHeld = false;
+    private static final double FLYWHEEL_POWER = 0.7;
+    private static final double FLYWHEEL_STOP_SECONDS = 2.0;
+    private double flywheelPower = 0;
+    private boolean flywheelSlowStopping = false;
+    private final ElapsedTime flywheelTimer = new ElapsedTime();
+    private static final double MAX_DRIVE_SPEED = 0.4;
+    private static final double DRIVE_RAMP_PER_SEC = 1.5;
+    private static final double STICK_DEADZONE = 0.05;
+    private final double[] wheelPowers = new double[4];
+    private final ElapsedTime driveTimer = new ElapsedTime();
+    private static final double FLYWHEEL_TICKS_PER_REV = 28 * 1.0;
+
     private static final int LINEAR_EXTENDER_MIN = 0;
     private static final int LINEAR_EXTENDER_MAX = 40000;
     private static final int LINEAR_EXTENDER_CHANGE_RATE = 30;
@@ -58,6 +73,7 @@ public class Teleop5709 extends LinearOpMode {
             Telemetry.Item G2RTText = telemetry.addData("G2 RTrigger Val:", "-");
             Telemetry.Item BucketTargetText = telemetry.addData("Bucket Encoder Target: ", "-");
             Telemetry.Item BucketEncoderText = telemetry.addData("Bucket Encoder Value: ", "-");
+            Telemetry.Item FlywheelText = telemetry.addData("Flywheel:", "-");
             //##########################################################################################
 
             //Motor Initialization #####################################################################
@@ -88,9 +104,17 @@ public class Teleop5709 extends LinearOpMode {
 
             bucketServo = hardwareMap.get(Servo.class, "bucketServo");
             bucketServo.setPosition(0);
+
+            flywheel = hardwareMap.tryGet(DcMotorEx.class, "flywheel");
+            if (flywheel != null) {
+                flywheel.setDirection(DcMotor.Direction.REVERSE);
+                flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+                flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            }
             telemetry.addData("Status:", "Initalized");
             waitForStart();
             runtime.reset();
+            driveTimer.reset();
             while (opModeIsActive()) {
                 // Velocity Vars
                 double leftBackVelocity = leftBack.getVelocity();
@@ -110,17 +134,36 @@ public class Teleop5709 extends LinearOpMode {
 
 
                 //Target Setting;
-                double denominator = Math.max(Math.abs(G1LY) + Math.abs(G1LX) + Math.abs(G1RX), 1);
-                double frontLeftPower = (G1LY + G1LX + G1RX) / denominator;
-                double backLeftPower = (G1LY - G1LX + G1RX) / denominator;
-                double frontRightPower = (G1LY - G1LX - G1RX) / denominator;
-                double backRightPower = (G1LY + G1LX - G1RX) / denominator;
+                double y = Math.abs(G1LY) < STICK_DEADZONE ? 0 : G1LY;
+                double x = Math.abs(G1LX) < STICK_DEADZONE ? 0 : G1LX;
+                double rx = Math.abs(G1RX) < STICK_DEADZONE ? 0 : G1RX;
+                if (Math.abs(y) >= Math.abs(x)) {
+                    x = 0;
+                } else {
+                    y = 0;
+                }
+                if (x != 0 || y != 0) {
+                    rx = 0;
+                }
+
+                double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
+                double[] targets = {
+                        (y + x + rx) / denominator * MAX_DRIVE_SPEED,
+                        (y - x + rx) / denominator * MAX_DRIVE_SPEED,
+                        (y + x - rx) / denominator * MAX_DRIVE_SPEED,
+                        (y - x - rx) / denominator * MAX_DRIVE_SPEED
+                };
+                double maxStep = DRIVE_RAMP_PER_SEC * driveTimer.seconds();
+                driveTimer.reset();
+                for (int i = 0; i < 4; i++) {
+                    wheelPowers[i] += Math.max(-maxStep, Math.min(maxStep, targets[i] - wheelPowers[i]));
+                }
 
                 //Power Setting
-                leftBack.setPower(backLeftPower);
-                rightBack.setPower(backRightPower);
-                leftFront.setPower(frontLeftPower);
-                rightFront.setPower(frontRightPower);
+                leftFront.setPower(wheelPowers[0]);
+                leftBack.setPower(wheelPowers[1]);
+                rightFront.setPower(wheelPowers[2]);
+                rightBack.setPower(wheelPowers[3]);
 
                 if(gamepad1.x){
                     bucketServo.setPosition(0);
@@ -145,6 +188,30 @@ public class Teleop5709 extends LinearOpMode {
                 bucketExtender.setPower(1);
                 bucketExtender.setTargetPosition(bucketExtenderPosition);
 
+                if (flywheel != null) {
+                    if (gamepad1.b && !flywheelButtonHeld) {
+                        flywheelOn = !flywheelOn;
+                        flywheelSlowStopping = false;
+                    }
+                    flywheelButtonHeld = gamepad1.b;
+
+                    if (gamepad1.dpad_left && flywheelOn) {
+                        flywheelOn = false;
+                        flywheelSlowStopping = true;
+                    }
+
+                    double step = FLYWHEEL_POWER / FLYWHEEL_STOP_SECONDS * flywheelTimer.seconds();
+                    flywheelTimer.reset();
+                    if (flywheelOn) {
+                        flywheelPower = FLYWHEEL_POWER;
+                    } else if (flywheelSlowStopping) {
+                        flywheelPower = Math.max(0, flywheelPower - step);
+                    } else {
+                        flywheelPower = 0;
+                    }
+                    flywheel.setPower(flywheelPower);
+                }
+
                 //Telemetry Updates
                 timeVal.setValue(getRuntime());
                 G1LYText.setValue(G1LY);
@@ -157,6 +224,8 @@ public class Teleop5709 extends LinearOpMode {
                 G2LTText.setValue(lTrigger);
                 BucketTargetText.setValue(bucketExtenderPosition);
                 BucketEncoderText.setValue(bucketExtender.getCurrentPosition());
+                FlywheelText.setValue(flywheel == null ? "not configured"
+                        : String.format("%s, %.0f RPM", flywheelOn ? "ON" : "OFF", flywheel.getVelocity() / FLYWHEEL_TICKS_PER_REV * 60));
                 telemetry.update();
 
             }

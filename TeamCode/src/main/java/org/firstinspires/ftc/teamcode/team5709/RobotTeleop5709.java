@@ -23,21 +23,36 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
  *   Cross        - reset motor encoder
  *   R1 / L1      - servo faster forward / reverse
  *   Square       - stop servo
+ *   Triangle     - flywheel on / off
+ *   Dpad left    - flywheel slow stop
  */
 @TeleOp(name = "5709 Robot TeleOp", group = "5709/Teleop")
 public class RobotTeleop5709 extends LinearOpMode {
-    private static final double MAX_DRIVE_SPEED = 1.0;
+    private static final double MAX_DRIVE_SPEED = 0.4;
+    private static final double DRIVE_RAMP_PER_SEC = 1.5;
     private static final double MAX_MOTOR_POWER = 0.5;
     private static final double SERVO_SPEED_PER_SEC = 0.5;
     private static final double STICK_DEADZONE = 0.05;
     private static final double CENTERED_DEGREES = 5.0;
+    private static final double FLYWHEEL_POWER = 0.7;
+    private static final double FLYWHEEL_STOP_SECONDS = 2.0;
+    private static final double FLYWHEEL_TICKS_PER_REV = 28 * 1.0;
 
     private DcMotor leftFrontWheel = null;
     private DcMotor rightFrontWheel = null;
     private DcMotor leftBackWheel = null;
     private DcMotor rightBackWheel = null;
+    private final double[] wheelPowers = new double[4];
+    private final ElapsedTime driveTimer = new ElapsedTime();
 
     private DcMotorEx testMotor = null;
+
+    private DcMotorEx flywheel = null;
+    private boolean flywheelOn = false;
+    private boolean flywheelButtonHeld = false;
+    private double flywheelPower = 0;
+    private boolean flywheelSlowStopping = false;
+    private final ElapsedTime flywheelTimer = new ElapsedTime();
 
     private CRServo testServo = null;
     private double servoPower = 0;
@@ -74,6 +89,13 @@ public class RobotTeleop5709 extends LinearOpMode {
             testMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
 
+        flywheel = hardwareMap.tryGet(DcMotorEx.class, "flywheel");
+        if (flywheel != null) {
+            flywheel.setDirection(DcMotor.Direction.REVERSE);
+            flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+            flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
+
         testServo = hardwareMap.tryGet(CRServo.class, "testServo");
         if (testServo != null) {
             testServo.setDirection(CRServo.Direction.FORWARD);
@@ -100,10 +122,23 @@ public class RobotTeleop5709 extends LinearOpMode {
         }
 
         double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
-        leftFrontWheel.setPower((y + x + rx) / denominator * MAX_DRIVE_SPEED);
-        leftBackWheel.setPower((y - x + rx) / denominator * MAX_DRIVE_SPEED);
-        rightFrontWheel.setPower((y - x - rx) / denominator * MAX_DRIVE_SPEED);
-        rightBackWheel.setPower((y + x - rx) / denominator * MAX_DRIVE_SPEED);
+        double[] targets = {
+                (y + x + rx) / denominator * MAX_DRIVE_SPEED,
+                (y - x + rx) / denominator * MAX_DRIVE_SPEED,
+                (y + x - rx) / denominator * MAX_DRIVE_SPEED,
+                (y - x - rx) / denominator * MAX_DRIVE_SPEED
+        };
+
+        double maxStep = DRIVE_RAMP_PER_SEC * driveTimer.seconds();
+        driveTimer.reset();
+        for (int i = 0; i < 4; i++) {
+            wheelPowers[i] += MathUtils.clamp(targets[i] - wheelPowers[i], -maxStep, maxStep);
+        }
+
+        leftFrontWheel.setPower(wheelPowers[0]);
+        leftBackWheel.setPower(wheelPowers[1]);
+        rightFrontWheel.setPower(wheelPowers[2]);
+        rightBackWheel.setPower(wheelPowers[3]);
     }
 
     private void moveMotor() {
@@ -123,6 +158,38 @@ public class RobotTeleop5709 extends LinearOpMode {
         telemetry.addData("Motor power", "%.2f", power);
         telemetry.addData("Motor encoder", testMotor.getCurrentPosition());
         telemetry.addData("Motor current (amps)", "%.2f", testMotor.getCurrent(CurrentUnit.AMPS));
+    }
+
+    private void runFlywheel() {
+        if (flywheel == null) {
+            telemetry.addData("Flywheel", "not configured");
+            return;
+        }
+
+        if (gamepad1.triangle && !flywheelButtonHeld) {
+            flywheelOn = !flywheelOn;
+            flywheelSlowStopping = false;
+        }
+        flywheelButtonHeld = gamepad1.triangle;
+
+        if (gamepad1.dpad_left && flywheelOn) {
+            flywheelOn = false;
+            flywheelSlowStopping = true;
+        }
+
+        double step = FLYWHEEL_POWER / FLYWHEEL_STOP_SECONDS * flywheelTimer.seconds();
+        flywheelTimer.reset();
+        if (flywheelOn) {
+            flywheelPower = FLYWHEEL_POWER;
+        } else if (flywheelSlowStopping) {
+            flywheelPower = Math.max(0, flywheelPower - step);
+        } else {
+            flywheelPower = 0;
+        }
+        flywheel.setPower(flywheelPower);
+
+        telemetry.addData("Flywheel", flywheelOn ? "ON" : "OFF");
+        telemetry.addData("Flywheel RPM", "%.0f", flywheel.getVelocity() / FLYWHEEL_TICKS_PER_REV * 60);
     }
 
     private void moveServo() {
@@ -178,16 +245,19 @@ public class RobotTeleop5709 extends LinearOpMode {
         loadHardwareMap();
 
         telemetry.addData("Motor", testMotor != null ? "found" : "not configured");
+        telemetry.addData("Flywheel", flywheel != null ? "found" : "not configured");
         telemetry.addData("Servo", testServo != null ? "found" : "not configured");
         telemetry.addData("Webcam", visionPortal != null ? "found" : "not configured");
         telemetry.addData("Status", "Ready - press Start");
         telemetry.update();
         waitForStart();
         servoTimer.reset();
+        driveTimer.reset();
 
         while (opModeIsActive()) {
             driveWheels();
             moveMotor();
+            runFlywheel();
             moveServo();
             showAprilTags();
             telemetry.update();

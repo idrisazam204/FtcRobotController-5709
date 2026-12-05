@@ -7,7 +7,7 @@ Our code is in `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/team5709/`
 - `tests/` - single-part tests (motor, servo, webcam, drivetrain).
 
 Required configuration names: `leftFrontWheel`, `rightFrontWheel`, `leftBackWheel`, `rightBackWheel`.
-Optional: `testMotor`, `testServo` (Continuous Rotation Servo), `Webcam 1`.
+Optional: `testMotor`, `flywheel`, `testServo` (Continuous Rotation Servo), `Webcam 1`.
 
 Built on FTC SDK 10.1 - the Driver Station app must also be version 10.1.
 
